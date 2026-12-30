@@ -1,6 +1,16 @@
-
-import React, { useState, useEffect } from "react";
+ import React, { useState, useEffect } from "react";
 import "./App.css";
+
+const BASE_URL = "https://location-selector.labs.crio.do";
+
+async function fetchJsonArray(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
+  const data = await response.json();
+  return Array.isArray(data) ? data : [];
+}
 
 function App() {
   const [countries, setCountries] = useState([]);
@@ -11,79 +21,74 @@ function App() {
   const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
 
-  // Fetch all countries on initial render
   useEffect(() => {
-    const fetchCountries = async () => {
+    const controller = new AbortController();
+
+    (async () => {
       try {
-        const response = await fetch(
-          "https://location-selector.labs.crio.do/countries"
-        );
-        const data = await response.json();
+        const data = await fetchJsonArray(`${BASE_URL}/countries`, controller.signal);
         setCountries(data);
       } catch (error) {
-        console.error("Error fetching countries:", error);
+        if (error.name !== "AbortError") {
+          console.error("Error fetching countries:", error);
+          setCountries([]);
+        }
       }
-    };
+    })();
 
-    fetchCountries();
+    return () => controller.abort();
   }, []);
 
-  // Fetch states whenever country changes
   useEffect(() => {
     if (!selectedCountry) return;
+    const controller = new AbortController();
 
-    const fetchStates = async () => {
+    (async () => {
       try {
-        const response = await fetch(
-          `https://location-selector.labs.crio.do/country=${encodeURIComponent(selectedCountry)}/states`
-        );
-
-        const data = await response.json();
+        const url = `${BASE_URL}/country=${encodeURIComponent(selectedCountry)}/states`;
+        const data = await fetchJsonArray(url, controller.signal);
         setStates(data);
       } catch (error) {
-        console.error("Error fetching states:", error);
+        if (error.name !== "AbortError") {
+          console.error("Error fetching states:", error);
+          setStates([]);
+        }
       }
-    };
+    })();
 
-    fetchStates();
+    return () => controller.abort();
   }, [selectedCountry]);
 
-  // Fetch cities whenever country or state changes
   useEffect(() => {
     if (!selectedCountry || !selectedState) return;
+    const controller = new AbortController();
 
-    const fetchCities = async () => {
+    (async () => {
       try {
-        const response = await fetch(
-          `https://location-selector.labs.crio.do/country=${encodeURIComponent(selectedCountry)}/state=${encodeURIComponent(selectedState)}/cities`
-        );
-
-        const data = await response.json();
+        const url = `${BASE_URL}/country=${encodeURIComponent(selectedCountry)}/state=${encodeURIComponent(selectedState)}/cities`;
+        const data = await fetchJsonArray(url, controller.signal);
         setCities(data);
       } catch (error) {
-        console.error("Error fetching cities:", error);
+        if (error.name !== "AbortError") {
+          console.error("Error fetching cities:", error);
+          setCities([]);
+        }
       }
-    };
+    })();
 
-    fetchCities();
+    return () => controller.abort();
   }, [selectedCountry, selectedState]);
 
-  // Handle country selection
   const handleCountryChange = (e) => {
     setSelectedCountry(e.target.value);
-
-    // Reset dependent dropdowns
     setSelectedState("");
     setSelectedCity("");
     setStates([]);
     setCities([]);
   };
 
-  // Handle state selection
   const handleStateChange = (e) => {
     setSelectedState(e.target.value);
-
-    // Reset city selection
     setSelectedCity("");
     setCities([]);
   };
@@ -97,67 +102,51 @@ function App() {
       <h2>Location Selector</h2>
 
       <div className="dropdown-container">
-
-        {/* Country Dropdown */}
         <select
+          aria-label="Select Country"
           value={selectedCountry}
           onChange={handleCountryChange}
         >
           <option value="">Select Country</option>
-
           {countries.map((country) => (
-            <option
-              key={country}
-              value={country}
-            >
+            <option key={country} value={country}>
               {country}
             </option>
           ))}
         </select>
 
-        {/* State Dropdown */}
         <select
+          aria-label="Select State"
           value={selectedState}
           onChange={handleStateChange}
           disabled={!selectedCountry}
         >
           <option value="">Select State</option>
-
           {states.map((state) => (
-            <option
-              key={state}
-              value={state}
-            >
+            <option key={state} value={state}>
               {state}
             </option>
           ))}
         </select>
 
-        {/* City Dropdown */}
         <select
+          aria-label="Select City"
           value={selectedCity}
           onChange={handleCityChange}
           disabled={!selectedState}
         >
           <option value="">Select City</option>
-
           {cities.map((city) => (
-            <option
-              key={city}
-              value={city}
-            >
+            <option key={city} value={city}>
               {city}
             </option>
           ))}
         </select>
-
       </div>
 
-      {/* Display selected location */}
       {selectedCity && (
         <h3>
-          You selected {selectedCity}, {selectedState},{" "}
-          {selectedCountry}
+          You selected {selectedCity}, {selectedState}, {selectedCountry}
         </h3>
       )}
     </div>
